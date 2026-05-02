@@ -1,7 +1,7 @@
 """Tower entity. Element-driven: shape, color, and stats come from data/elements.py.
 
-Damage on hit is multiplied by the element-vs-armor matchup, so element
-choice matters per wave.
+Damage on hit is multiplied by the element-vs-armor matchup. Killing shots
+draw a fatter, longer-lasting laser flash so kills feel weighty.
 """
 
 import math
@@ -18,6 +18,11 @@ from data.matchups import multiplier
 class Tower:
     COST = TOWER_COST
 
+    SHOT_FLASH = 0.08      # normal shot persistence
+    KILL_FLASH = 0.18      # kill-shot persistence (longer)
+    SHOT_WIDTH = 2
+    KILL_WIDTH = 6
+
     def __init__(self, tx, ty, element_id):
         self.tx, self.ty = tx, ty
         self.x, self.y = tile_center(tx, ty)
@@ -32,11 +37,16 @@ class Tower:
         self.cooldown = 0.0
         self.angle = 0.0
         self.shot_anim = 0.0
+        self.is_kill_shot = False
+        self.last_shot_target = None  # captured at fire time so flash survives target removal
         self.target = None
 
     def update(self, dt, enemies):
         self.cooldown = max(0.0, self.cooldown - dt)
         self.shot_anim = max(0.0, self.shot_anim - dt)
+        if self.shot_anim <= 0:
+            self.is_kill_shot = False
+            self.last_shot_target = None
         # Acquire closest enemy in range
         self.target = None
         best = self.range
@@ -51,15 +61,18 @@ class Tower:
             self.angle = math.atan2(self.target.y - self.y, self.target.x - self.x)
             if self.cooldown <= 0.0:
                 mult = multiplier(self.element_id, self.target.armor_id)
-                self.target.hp -= self.damage * mult
+                # Capture position before damage in case the target dies and is removed.
+                self.last_shot_target = (self.target.x, self.target.y)
+                self.target.take_hit(self.damage * mult)
                 self.cooldown = 1.0 / self.fire_rate
-                self.shot_anim = 0.08
-                if self.target.hp <= 0:
-                    self.target.dead = True
+                if self.target.dead:
+                    self.is_kill_shot = True
+                    self.shot_anim = self.KILL_FLASH
+                else:
+                    self.is_kill_shot = False
+                    self.shot_anim = self.SHOT_FLASH
 
-    # ---- shape drawing helpers ----
     def _shape_points(self, scale=1.0):
-        """Return polygon points for the tower's element shape."""
         s = 16 * scale
         sh = self.shape
         cx, cy = self.x, self.y
@@ -75,7 +88,7 @@ class Tower:
         if sh == "pentagon":
             return [(cx + math.cos(-math.pi / 2 + i * 2 * math.pi / 5) * s,
                      cy + math.sin(-math.pi / 2 + i * 2 * math.pi / 5) * s) for i in range(5)]
-        return None  # circle handled separately
+        return None
 
     def draw(self, surf, show_range=False):
         if show_range:
@@ -85,7 +98,6 @@ class Tower:
             pygame.draw.circle(s, (*self.color, 140), (r, r), r, 1)
             surf.blit(s, (self.x - r, self.y - r))
 
-        # Body
         if self.shape == "circle":
             pygame.draw.circle(surf, (40, 60, 100), (self.x, self.y), 16)
             pygame.draw.circle(surf, self.color, (self.x, self.y), 16, 2)
@@ -94,11 +106,11 @@ class Tower:
             pygame.draw.polygon(surf, (40, 60, 100), pts)
             pygame.draw.polygon(surf, self.color, pts, 2)
 
-        # Barrel pointing at target
         bx = self.x + math.cos(self.angle) * 18
         by = self.y + math.sin(self.angle) * 18
         pygame.draw.line(surf, self.color, (self.x, self.y), (bx, by), 4)
 
-        # Laser flash
-        if self.shot_anim > 0 and self.target is not None:
-            pygame.draw.line(surf, NEON_YELLOW, (bx, by), (self.target.x, self.target.y), 2)
+        # Laser flash. Use captured last_shot_target so it survives removal.
+        if self.shot_anim > 0 and self.last_shot_target is not None:
+            width = self.KILL_WIDTH if self.is_kill_shot else self.SHOT_WIDTH
+            pygame.draw.line(surf, NEON_YELLOW, (bx, by), self.last_shot_target, width)

@@ -1,10 +1,4 @@
-"""1-of-3 tower offer cards rendered into the bottom HUD.
-
-Public API:
-    card_rect(idx)        -> pygame.Rect for the buy/arm region of card idx
-    reroll_rect(idx)      -> pygame.Rect for the reroll button of card idx
-    draw_cards(surf, offers, money, armed_idx, font, font_small)
-"""
+"""1-of-3 tower offer cards rendered into the bottom HUD."""
 
 import math
 
@@ -15,14 +9,11 @@ from colors import HUD_TEXT, NEON_GREEN, DIM, PANEL
 from data.elements import ELEMENTS
 
 
-# Card geometry — three cards along the bottom HUD, leaving space at the
-# right for the START WAVE button (drawn by Game.draw_hud).
 CARD_W = 150
 CARD_H = 110
 CARD_GAP = 12
-CARD_TOP_OFFSET = 38   # px below top of HUD
+CARD_TOP_OFFSET = 38
 
-# Reroll button at bottom-right of each card
 REROLL_W = 70
 REROLL_H = 22
 REROLL_PAD = 6
@@ -33,20 +24,14 @@ def _card_x(idx):
 
 
 def card_rect(idx):
-    return pygame.Rect(
-        _card_x(idx),
-        HEIGHT - HUD_HEIGHT + CARD_TOP_OFFSET,
-        CARD_W, CARD_H,
-    )
+    return pygame.Rect(_card_x(idx), HEIGHT - HUD_HEIGHT + CARD_TOP_OFFSET, CARD_W, CARD_H)
 
 
 def reroll_rect(idx):
     cr = card_rect(idx)
-    return pygame.Rect(
-        cr.right - REROLL_W - REROLL_PAD,
-        cr.bottom - REROLL_H - REROLL_PAD,
-        REROLL_W, REROLL_H,
-    )
+    return pygame.Rect(cr.right - REROLL_W - REROLL_PAD,
+                       cr.bottom - REROLL_H - REROLL_PAD,
+                       REROLL_W, REROLL_H)
 
 
 def _draw_shape(surf, shape, color, cx, cy, size=14):
@@ -72,51 +57,56 @@ def _draw_shape(surf, shape, color, cx, cy, size=14):
     pygame.draw.polygon(surf, color, pts, 2)
 
 
+def _dim(rgb, factor=0.45):
+    return (int(rgb[0] * factor), int(rgb[1] * factor), int(rgb[2] * factor))
+
+
 def draw_cards(surf, offers, money, armed_idx, font, font_small):
-    """Render the 3 offer cards.
-    offers: list of 3 element_ids (or None for empty).
-    armed_idx: int or None — which card the player armed.
-    """
     for idx in range(3):
         cr = card_rect(idx)
-        # Background panel
-        bg = (16, 24, 44) if idx != armed_idx else (28, 60, 90)
+        offer = offers[idx] if idx < len(offers) else None
+        afford = offer is not None and money >= TOWER_COST
+        afford_rr = money >= REROLL_COST and offer is not None
+
+        # Background — armed > affordable > unaffordable
+        if idx == armed_idx:
+            bg = (28, 60, 90)
+            border = NEON_GREEN
+        elif afford:
+            bg = (16, 24, 44)
+            border = (60, 90, 140)
+        else:
+            bg = (10, 14, 24)
+            border = (40, 50, 70)
         pygame.draw.rect(surf, bg, cr)
-        border = NEON_GREEN if idx == armed_idx else (60, 90, 140)
         pygame.draw.rect(surf, border, cr, 2)
 
-        offer = offers[idx] if idx < len(offers) else None
         if offer is None:
             empty = font_small.render("(empty)", True, DIM)
             surf.blit(empty, (cr.x + 10, cr.y + 10))
             continue
 
         spec = ELEMENTS[offer]
+        shape_col = spec.color if afford else _dim(spec.color)
 
-        # Element shape preview, top-left
-        _draw_shape(surf, spec.shape, spec.color, cr.x + 22, cr.y + 24, size=14)
+        _draw_shape(surf, spec.shape, shape_col, cr.x + 22, cr.y + 24, size=14)
 
-        # Element name
-        name = font.render(spec.name, True, spec.color)
+        name = font.render(spec.name, True, shape_col)
         surf.blit(name, (cr.x + 44, cr.y + 8))
 
-        # Stats lines
-        s1 = font_small.render(f"dmg {spec.damage:.0f}  rng {spec.rng}", True, HUD_TEXT)
-        s2 = font_small.render(f"rate {spec.fire_rate}/s", True, HUD_TEXT)
+        text_col = HUD_TEXT if afford else DIM
+        s1 = font_small.render(f"dmg {spec.damage:.0f}  rng {spec.rng}", True, text_col)
+        s2 = font_small.render(f"rate {spec.fire_rate}/s", True, text_col)
         s3 = font_small.render(spec.role, True, DIM)
         surf.blit(s1, (cr.x + 44, cr.y + 26))
         surf.blit(s2, (cr.x + 44, cr.y + 42))
         surf.blit(s3, (cr.x + 10, cr.y + 60))
 
-        # Cost label, bottom-left
-        afford = money >= TOWER_COST
         cost_col = NEON_GREEN if afford else DIM
         cost = font_small.render(f"BUY {TOWER_COST}g", True, cost_col)
         surf.blit(cost, (cr.x + 10, cr.bottom - 22))
 
-        # Reroll button
         rr = reroll_rect(idx)
-        afford_rr = money >= REROLL_COST
         rr_col = HUD_TEXT if afford_rr else DIM
         pygame.draw.rect(surf, PANEL, rr)
         pygame.draw.rect(surf, rr_col, rr, 1)

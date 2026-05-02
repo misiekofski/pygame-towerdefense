@@ -1,6 +1,6 @@
 """Enemy entity. Carries an archetype + armor id (for matchup math), and
 follows a list of pixel waypoints. Path can be replaced mid-flight when a
-tower placement reshapes the maze.
+tower placement reshapes the maze. Briefly flashes white when hit.
 """
 
 import math
@@ -12,6 +12,8 @@ from data.enemies import ARCHETYPES
 
 
 class Enemy:
+    HIT_FLASH_DURATION = 0.06  # seconds — bright white tick on each hit
+
     def __init__(self, archetype_id, path_pixels):
         spec = ARCHETYPES[archetype_id]
         self.archetype_id = archetype_id
@@ -28,6 +30,14 @@ class Enemy:
         self.dead = False
         self.reached_end = False
         self.angle = 0.0
+        self.hit_anim = 0.0  # remaining seconds of hit flash
+
+    def take_hit(self, damage):
+        """Apply damage and trigger the hit flash."""
+        self.hp -= damage
+        self.hit_anim = self.HIT_FLASH_DURATION
+        if self.hp <= 0:
+            self.dead = True
 
     def set_path(self, path_pixels):
         if len(path_pixels) > 1:
@@ -36,6 +46,8 @@ class Enemy:
             self.path = []
 
     def update(self, dt):
+        if self.hit_anim > 0:
+            self.hit_anim = max(0.0, self.hit_anim - dt)
         if not self.path:
             self.reached_end = True
             return
@@ -55,13 +67,13 @@ class Enemy:
 
     def draw(self, surf):
         a = self.angle
-        # Triangular ship body, color = armor color
         p1 = (self.x + math.cos(a) * 14, self.y + math.sin(a) * 14)
         p2 = (self.x + math.cos(a + 2.4) * 12, self.y + math.sin(a + 2.4) * 12)
         p3 = (self.x + math.cos(a - 2.4) * 12, self.y + math.sin(a - 2.4) * 12)
-        pygame.draw.polygon(surf, self.color, (p1, p2, p3))
+        # Flash white briefly when hit; otherwise draw armor color.
+        body_col = (255, 255, 255) if self.hit_anim > 0 else self.color
+        pygame.draw.polygon(surf, body_col, (p1, p2, p3))
         pygame.draw.polygon(surf, (255, 255, 255), (p1, p2, p3), 1)
-        # HP bar
         if self.hp < self.max_hp:
             w = 26
             x = self.x - w / 2
