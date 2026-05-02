@@ -2,23 +2,23 @@
 
 # --- Display / window ---
 WIDTH = 960
-HEIGHT = 640
+GAME_TOP = 40           # top strip reserved for the wave-preview widget
 TILE = 40
-HUD_HEIGHT = 80
+HUD_HEIGHT = 160        # bottom strip for stats + offer cards + start button
+HEIGHT = GAME_TOP + 14 * TILE + HUD_HEIGHT  # 14 rows of grid
 FPS = 60
 
-# Derived grid dimensions (tiles)
 GRID_W = WIDTH // TILE
-GRID_H = (HEIGHT - HUD_HEIGHT) // TILE
+GRID_H = (HEIGHT - HUD_HEIGHT - GAME_TOP) // TILE
 
 # --- Economy ---
 STARTING_LIVES = 20
-STARTING_MONEY = 150
-TOWER_COST = 50
-ENEMY_BOUNTY = 5
+STARTING_MONEY = 100
+TOWER_COST = 30
+REROLL_COST = 15
 WAVE_CLEAR_BONUS = 25
 
-# --- Tower defaults (will be replaced by per-element data in Phase 1.3) ---
+# --- Tower defaults (kept for reference; per-element values live in data/elements.py) ---
 TOWER_RANGE = 130
-TOWER_FIRE_RATE = 1.5  # shots per second
+TOWER_FIRE_RATE = 1.5
 TOWER_DAMAGE = 12

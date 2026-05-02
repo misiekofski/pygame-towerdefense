@@ -1,35 +1,53 @@
-"""Enemy entity. Walks PATH_POINTS, drawn as a triangular ship."""
+"""Enemy entity. Carries an archetype + armor id (for matchup math), and
+follows a list of pixel waypoints. Path can be replaced mid-flight when a
+tower placement reshapes the maze.
+"""
 
 import math
 
 import pygame
 
-from grid import PATH_POINTS
+from data.armor import ARMORS
+from data.enemies import ARCHETYPES
 
 
 class Enemy:
-    def __init__(self, hp, speed, color):
-        self.x, self.y = PATH_POINTS[0]
-        self.path_idx = 1
-        self.speed = speed  # pixels per second
-        self.max_hp = hp
-        self.hp = hp
-        self.color = color
+    def __init__(self, archetype_id, path_pixels):
+        spec = ARCHETYPES[archetype_id]
+        self.archetype_id = archetype_id
+        self.archetype = spec
+        self.armor_id = spec.armor
+        self.armor = ARMORS[spec.armor]
+        self.color = self.armor.color
+        self.x, self.y = path_pixels[0]
+        self.path = list(path_pixels[1:])
+        self.speed = spec.speed
+        self.max_hp = spec.hp
+        self.hp = spec.hp
+        self.bounty = spec.bounty
         self.dead = False
         self.reached_end = False
         self.angle = 0.0
 
+    def set_path(self, path_pixels):
+        if len(path_pixels) > 1:
+            self.path = list(path_pixels[1:])
+        else:
+            self.path = []
+
     def update(self, dt):
-        if self.path_idx >= len(PATH_POINTS):
+        if not self.path:
             self.reached_end = True
             return
-        tx, ty = PATH_POINTS[self.path_idx]
+        tx, ty = self.path[0]
         dx, dy = tx - self.x, ty - self.y
         dist = math.hypot(dx, dy)
         step = self.speed * dt
         if dist <= step:
             self.x, self.y = tx, ty
-            self.path_idx += 1
+            self.path.pop(0)
+            if not self.path:
+                self.reached_end = True
         else:
             self.x += dx / dist * step
             self.y += dy / dist * step
@@ -37,11 +55,13 @@ class Enemy:
 
     def draw(self, surf):
         a = self.angle
+        # Triangular ship body, color = armor color
         p1 = (self.x + math.cos(a) * 14, self.y + math.sin(a) * 14)
         p2 = (self.x + math.cos(a + 2.4) * 12, self.y + math.sin(a + 2.4) * 12)
         p3 = (self.x + math.cos(a - 2.4) * 12, self.y + math.sin(a - 2.4) * 12)
         pygame.draw.polygon(surf, self.color, (p1, p2, p3))
         pygame.draw.polygon(surf, (255, 255, 255), (p1, p2, p3), 1)
+        # HP bar
         if self.hp < self.max_hp:
             w = 26
             x = self.x - w / 2
