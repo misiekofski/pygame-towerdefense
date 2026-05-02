@@ -1,11 +1,12 @@
 """Top-level Game class.
 
-Phase 1.6 changes vs Phase 1.5:
+Phase 1.6 + Phase 1.7 polish:
   - Soft-lose model: lives can drop to 0 but the run continues. The summary
     screen is the only end state; lives become a score modifier.
   - Leaks counter tracked across the run.
   - Run summary modal shown after the final wave completes.
   - 10-wave Phase 1 plan via data/waves.py.
+  - Range preview circle when a card is armed and cursor is over a valid cell.
 """
 
 import random
@@ -30,7 +31,7 @@ from enemy import Enemy
 from data.waves import WAVES
 from data.layouts import LAYOUTS, get as get_layout
 from data.elements import ELEMENT_IDS, ELEMENTS
-from ui.cards import draw_cards, card_rect, reroll_rect
+from ui.cards import draw_cards, card_rect, reroll_rect, _draw_shape
 from ui.preview import draw_wave_preview
 from ui.summary import draw_summary
 
@@ -58,10 +59,8 @@ class Game:
         self.spawn_queue = []
         self.spawn_timer = 0.0
         self.run_complete = False
-
         self.offers = [self._roll_offer() for _ in range(3)]
         self.armed_idx = None
-
         layout = get_layout(self.layout_index)
         self.layout = layout
         self.spawn_cell = layout.spawn_cell
@@ -224,7 +223,6 @@ class Game:
             if self.wave_index >= len(WAVES) - 1:
                 self.run_complete = True
 
-    # ----- Draw -----
     def draw_grid(self, surf):
         surf.fill(BG)
         for x in range(GRID_W + 1):
@@ -262,7 +260,6 @@ class Game:
         pygame.draw.rect(surf, HUD_BG, (0, HEIGHT - HUD_HEIGHT, WIDTH, HUD_HEIGHT))
         pygame.draw.line(surf, NEON_BLUE,
                          (0, HEIGHT - HUD_HEIGHT), (WIDTH, HEIGHT - HUD_HEIGHT), 1)
-        # Lives may be negative under soft-lose; show 0 floor + leaks count
         live_display = max(0, self.lives)
         info = [
             f"LIVES: {live_display}",
@@ -311,12 +308,22 @@ class Game:
         tx, ty = tile_from_pixel(mx, my)
         if not in_bounds(tx, ty, GRID_W, GRID_H):
             return
+        elem = ELEMENTS[self.offers[self.armed_idx]]
+        cx, cy = tile_center(tx, ty)
+
+        # Range preview circle in the element's color
+        r = int(elem.rng)
+        rs = pygame.Surface((r * 2, r * 2), pygame.SRCALPHA)
+        pygame.draw.circle(rs, (*elem.color, 30), (r, r), r)
+        pygame.draw.circle(rs, (*elem.color, 160), (r, r), r, 1)
+        surf.blit(rs, (cx - r, cy - r))
+
+        # Tile validity rectangle
         col = NEON_GREEN if self.can_place(tx, ty) else RED
         pygame.draw.rect(surf, col,
                          (tx * TILE, GAME_TOP + ty * TILE, TILE, TILE), 3)
-        from ui.cards import _draw_shape
-        cx, cy = tile_center(tx, ty)
-        elem = ELEMENTS[self.offers[self.armed_idx]]
+
+        # Element shape preview at the tile center
         _draw_shape(surf, elem.shape, elem.color, cx, cy, size=14)
 
     def draw(self):
@@ -348,8 +355,6 @@ class Game:
         self.draw_hud(self.screen)
 
         if self.run_complete:
-            waves_completed = len(WAVES) - max(0, -self.lives)  # unused fancy version
-            # Actually waves_completed = number of waves the player got through:
             waves_completed = self.wave_index + 1
             draw_summary(
                 self.screen, self.font_big, self.font, self.font_small,

@@ -4,6 +4,18 @@ Each entry summarizes a self-contained change. Newest first.
 
 ---
 
+## Commit 7 — `polish: range preview when armed + redesign Open Approach`
+
+**Behavior change:** when a card is armed and the cursor is over a valid grid cell, the offered tower's range circle is shown in the element's color so you can see how far it'll reach before committing. Layout 1 renamed to "Open Approach" and redesigned: three staggered partial walls now force a real zigzag (path 32 cells with three valleys instead of the previous near-straight 25-cell line).
+
+**Modified**
+- `data/layouts.py` — renamed "Open Field" → "Open Approach"; rebuilt obstacles so each wall blocks the row the previous wall pushed the path into.
+- `game.py` — `_draw_armed_preview` now draws a translucent range circle in the element's color before the tile-validity rectangle and shape preview.
+
+**Smoke test:** Open Approach path y-trajectory is `[3,4,5,5,5,5,5,5,6,7,7,7,6,6,6,6,6,6,6,6,6,6,6,7,7,7,6,5,5,5,5,5]` — descends, stays low, dips again, recovers to exit.
+
+---
+
 ## Commit 6 — `feat: 10-wave plan + soft lose + run summary`
 
 **Behavior change:** wave list expanded to the 10-wave Phase 1 plan from DESIGN.md §6 (drones → cruisers → tanks → phasers → bio → mixed → swarm capstone). Soft-lose model: lives can drop to 0 (and below internally) but the run continues; the only end-state is the summary modal after wave 10. Leaks tracked across the run.
